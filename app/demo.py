@@ -2,8 +2,27 @@
 
 The Odia terms in the glossary come from a real StudyPilot lesson on basic geometry.
 """
+import re
 
 NOTE = "Sample content (demo mode, no AI)."
+
+
+def _ask(prompt: str) -> dict:
+    """No AI: picks the sentence of the notes that shares the most words with the question."""
+    question = prompt.split("<question>")[1].split("</question>")[0]
+    words = {w for w in re.findall(r"\w+", question.lower()) if len(w) > 3}
+    best, page, found = 0, 1, None
+    for line in prompt.split("<notes>")[-1].split("</notes>")[0].splitlines():
+        if mark := re.match(r"\[p\.(\d+)\]", line):
+            page = int(mark[1])
+            continue
+        for sentence in re.split(r"(?<=\.)\s+", line):
+            score = len(words & set(re.findall(r"\w+", sentence.lower())))
+            if score > best:
+                best, found = score, {"text": sentence, "page": page}
+    if not found:
+        return {"grounded": False}
+    return {"grounded": True, "answer": f"{NOTE} {found['text']}", "quotes": [found]}
 
 
 def sample(kind: str, prompt: str) -> dict:
@@ -43,4 +62,6 @@ def sample(kind: str, prompt: str) -> dict:
                 {"id": "q4", "concept": "ray", "question": "How many end points does a ray have?", "options": ["Two", "One", "None", "Four"], "answer_index": 1, "explanation": "A ray has one end point."},
             ]
         }
+    if kind == "ask":
+        return _ask(prompt)
     raise ValueError(f"No sample for {kind}")

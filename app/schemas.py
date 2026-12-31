@@ -1,4 +1,5 @@
 """Shapes of everything the AI returns and the API sends. Every AI output is checked against these before it is shown."""
+import unicodedata
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -33,6 +34,7 @@ class GlossaryEntry(BaseModel):
 class Section(BaseModel):
     heading: str = Field(min_length=1, max_length=160)
     body: str = Field(min_length=1, max_length=2000)
+    page: int | None = Field(default=None, description="Page of the student's notes this section teaches from")
 
 
 class Lesson(BaseModel):
@@ -64,6 +66,31 @@ class Quiz(BaseModel):
         return qs
 
 
+class Quote(BaseModel):
+    text: str = Field(min_length=1, max_length=600)
+    page: int | None = None
+
+
+class Answer(BaseModel):
+    grounded: bool
+    answer: str = Field(default="", max_length=2000)
+    quotes: list[Quote] = Field(default_factory=list, max_length=4)
+
+
+_SCRIPT = {"or": "ORIYA", "hi": "DEVANAGARI"}
+
+
+def check_script(language: Language, *texts: str) -> None:
+    """Fails when a reply that should be in Odia or Hindi is mostly in another script, so it is asked for again."""
+    script = _SCRIPT.get(language)
+    if not script:
+        return
+    letters = [c for t in texts for c in t if c.isalpha()]
+    own = sum(unicodedata.name(c, "").startswith(script) for c in letters)
+    if not letters or own < 0.4 * len(letters):
+        raise ValueError(f"write the text in {LANGUAGE_NAMES[language]} script, with English only for terms in brackets")
+
+
 # ---------- requests ----------
 
 class Learner(BaseModel):
@@ -75,7 +102,7 @@ class Learner(BaseModel):
 class PlanRequest(BaseModel):
     goal: str = Field(min_length=3, max_length=300)
     learner: Learner = Learner()
-    notes: str = Field(default="", max_length=12000, description="Optional course material the student pasted")
+    notes: str = Field(default="", max_length=30000, description="Optional course material, pasted or uploaded")
 
 
 class LessonRequest(BaseModel):
@@ -83,7 +110,17 @@ class LessonRequest(BaseModel):
     goal: str = Field(min_length=3, max_length=300)
     learner: Learner = Learner()
     depth: Depth = "standard"
-    notes: str = Field(default="", max_length=12000)
+    notes: str = Field(default="", max_length=30000)
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    notes: str = Field(min_length=1, max_length=30000)
+    learner: Learner = Learner()
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2500)
 
 
 class QuizRequest(BaseModel):

@@ -12,7 +12,8 @@
 <body>
 <header class="bar">
   <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="32" height="32"><span>StudyPilot</span></a>
-  <span id="mode" class="pill" hidden>Demo mode: sample content, no AI</span>
+  <button id="open-cards" class="ghost" type="button" hidden></button>
+  <span id="mode" class="pill" hidden>Demo: no AI</span>
 </header>
 
 <main>
@@ -23,6 +24,7 @@
   <section id="goal" class="panel sage">
     <h1>What do you want to learn?</h1>
     <p class="muted">StudyPilot turns your goal, or your own course notes, into a short plan and lessons in the language you think in.</p>
+    <div id="resume" class="callout" hidden><strong id="resume-title"></strong><p class="small">Saved on this device. Lessons you've opened work offline.</p><button id="resume-btn" class="primary" type="button">Continue this plan</button></div>
     <form id="goal-form">
       <label>Goal<input id="goal-text" required minlength="3" maxlength="300" value="Basic geometry for my first-year engineering drawing class"></label>
       <fieldset class="seg" aria-label="Language">
@@ -37,7 +39,13 @@
         <label><input type="radio" name="level" value="intermediate"><span>Intermediate</span></label>
         <label><input type="radio" name="level" value="advanced"><span>Advanced</span></label>
       </fieldset>
-      <label>Your course notes <span class="muted">(optional: paste a chapter or class notes)</span><textarea id="notes" rows="5" maxlength="12000" placeholder="Paste text from your textbook or notes here"></textarea></label>
+      <label for="notes">Your course notes <span class="muted">(optional)</span></label>
+      <div class="row">
+        <label class="filebtn">Upload a PDF or photo<input id="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+        <button id="sample" class="ghost" type="button">Use the sample chapter</button>
+      </div>
+      <p id="file-note" class="small" role="status"></p>
+      <textarea id="notes" rows="5" maxlength="30000" placeholder="Or paste text from your textbook here"></textarea>
       <button class="primary" type="submit">Make my plan</button>
     </form>
   </section>
@@ -60,6 +68,12 @@
     </fieldset>
     <p id="listen-note" class="muted small" hidden></p>
     <div id="lesson-body" class="lesson"></div>
+    <form id="ask" class="ask">
+      <label>Ask your notes<input id="ask-text" required minlength="3" maxlength="500" placeholder="e.g. What is the difference between a line and a ray?"></label>
+      <button class="ghost" type="submit">Ask</button>
+      <div id="ask-answer" aria-live="polite"></div>
+    </form>
+    <p id="ask-none" class="muted small">Add your course notes when you make a plan, and you can ask questions here that are answered only from them.</p>
     <div class="row"><button id="to-quiz" class="primary" type="button">Check what I learned</button></div>
   </section>
 
@@ -74,10 +88,17 @@
     <div class="row"><button id="back-to-plan" class="primary" type="button">See my updated plan</button></div>
   </section>
 
+  <section id="cards" class="panel" hidden>
+    <h2>Review cards</h2>
+    <p id="cards-left" class="muted"></p>
+    <div id="card"></div>
+    <div class="row"><button id="cards-back" class="ghost" type="button">Back</button></div>
+  </section>
+
   <p id="status" class="status" role="status" aria-live="polite"></p>
 </main>
 
-<footer class="foot muted small">StudyPilot · GHCI 2027 Hackathon prototype · PS2 Accessible Learning. AI-generated lessons can be wrong: check them against your textbook.</footer>
+<footer class="foot muted small">StudyPilot · GHCI 2027 Hackathon prototype · PS2 Accessible Learning. AI-generated lessons can be wrong: check them against your textbook. <span id="data-used"></span></footer>
 <script src="/static/app.js"></script>
 </body>
 </html>
