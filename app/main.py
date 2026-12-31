@@ -92,14 +92,14 @@ def upload_notes(file: UploadFile):
 
 @app.post("/api/plan", response_model=Plan)
 def make_plan(req: PlanRequest):
-    notes, _ = clean_notes(req.notes)
+    notes = course_notes.focus(clean_notes(req.notes)[0], req.goal)
     return _run(lambda: ai.generate("plan", prompts.system(req.learner), prompts.plan(req.goal, req.learner, notes), Plan,
                                     check=lambda p: check_script(req.learner.language, *(t.why for t in p.topics))))
 
 
 @app.post("/api/lesson", response_model=Lesson)
 def make_lesson(req: LessonRequest):
-    notes, _ = clean_notes(req.notes)
+    notes = course_notes.focus(clean_notes(req.notes)[0], " ".join([req.topic.title, *req.topic.concepts]))
     prompt = prompts.lesson(req.topic.title, req.topic.concepts, req.goal, req.depth, notes)
     lesson = _run(lambda: ai.generate(
         "lesson", prompts.system(req.learner), prompt, Lesson,
@@ -122,7 +122,7 @@ NOT_IN_NOTES = {
 @app.post("/api/ask", response_model=Answer)
 def ask(req: AskRequest):
     """Answers only from the student's notes. A quote that isn't really in them is dropped; with none left, no answer."""
-    notes, _ = clean_notes(req.notes)
+    notes = course_notes.focus(clean_notes(req.notes)[0], req.question)
     language = req.learner.language
     ans = _run(lambda: ai.generate(
         "ask", prompts.system(req.learner), prompts.ask(clean_notes(req.question)[0], notes), Answer,

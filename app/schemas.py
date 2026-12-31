@@ -102,7 +102,7 @@ class Learner(BaseModel):
 class PlanRequest(BaseModel):
     goal: str = Field(min_length=3, max_length=300)
     learner: Learner = Learner()
-    notes: str = Field(default="", max_length=30000, description="Optional course material, pasted or uploaded")
+    notes: str = Field(default="", max_length=600_000, description="Optional course material, pasted or uploaded")
 
 
 class LessonRequest(BaseModel):
@@ -110,12 +110,12 @@ class LessonRequest(BaseModel):
     goal: str = Field(min_length=3, max_length=300)
     learner: Learner = Learner()
     depth: Depth = "standard"
-    notes: str = Field(default="", max_length=30000)
+    notes: str = Field(default="", max_length=600_000)
 
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
-    notes: str = Field(min_length=1, max_length=30000)
+    notes: str = Field(min_length=1, max_length=600_000)
     learner: Learner = Learner()
 
 

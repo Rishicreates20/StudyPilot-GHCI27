@@ -183,3 +183,62 @@ def test_voice_is_sent_as_mp3(monkeypatch):
     _live(monkeypatch, {"inlineData": {"mimeType": "audio/l16", "data": pcm}})
     r = client.post("/api/speak", json={"text": "ନମସ୍କାର"})
     assert r.headers["content-type"] == "audio/mpeg" and 1000 < len(r.content) < 10000
+
+
+# ---------- long chapters ----------
+
+def test_upload_limit_is_well_above_a_chapter():
+    from app import notes as course_notes
+    assert course_notes.MAX_BYTES >= 100 * 1024 * 1024 and course_notes.MAX_CHARS >= 300_000
+
+
+def test_big_scan_is_read_in_pieces_with_page_numbers_kept(monkeypatch):
+    import io
+    from pypdf import PdfWriter
+    from app import notes as course_notes
+
+    w = PdfWriter()
+    for _ in range(5):
+        w.add_blank_page(width=600, height=800)
+    buf = io.BytesIO(); w.write(buf); scan = buf.getvalue()  # no text layer, so it counts as a scan
+
+    from pypdf import PdfReader
+    monkeypatch.setattr(course_notes, "SCAN_PIECE_BYTES", len(scan) - 1)  # the whole scan is one byte too big for a piece
+    calls = []
+
+    def fake_read(data, mime, instruction):
+        count = len(PdfReader(io.BytesIO(data)).pages)
+        calls.append((len(data), count))
+        return "\n".join(f"[p.{i}]\nPage text" for i in range(1, count + 1))
+
+    monkeypatch.setattr(course_notes.ai, "read_scan", fake_read)
+    text = course_notes._read_scanned_pdf(scan)
+    assert len(calls) > 1, "a scan bigger than one piece is sent in several requests"
+    assert all(size <= course_notes.SCAN_PIECE_BYTES for size, _ in calls) and sum(n for _, n in calls) == 5
+    marks = [int(m) for m in __import__("re").findall(r"\[p\.(\d+)\]", text)]
+    assert marks == [1, 2, 3, 4, 5]
+
+
+def test_long_notes_are_narrowed_to_matching_pages_in_order():
+    from app import notes as course_notes
+    filler = "Thermodynamics heat engines entropy. " * 400
+    pages_ = [f"[p.{i}]\n{filler}" for i in range(1, 40)]
+    pages_[24] = "[p.25]\nA ray has one end point. A line segment has two end points. " + filler[:2000]
+    pages_[30] = "[p.31]\nA ray starts at a point and goes on forever. " + filler[:2000]
+    notes = "\n".join(pages_)
+    out = course_notes.focus(notes, "Rays and line segments", budget=20_000)
+    assert len(out) <= 20_000
+    assert "[p.25]" in out and "[p.31]" in out and out.index("[p.25]") < out.index("[p.31]")
+    assert course_notes.focus("[p.1]\nshort", "anything") == "[p.1]\nshort"
+
+
+def test_long_notes_reach_gemini_narrowed(monkeypatch):
+    from app import notes as course_notes
+    big = "\n".join(f"[p.{i}]\n" + ("Unrelated chemistry text. " * 300) for i in range(1, 60)) + "\n[p.60]\nA ray has one end point."
+    lesson = {"title": "Rays", "objectives": ["o"], "sections": [{"heading": "Ray", "body": "A ray has one end point.", "page": 60}]}
+    sent = _live(monkeypatch, lesson)
+    r = client.post("/api/lesson", json={"topic": {"id": "t1", "title": "Rays", "concepts": ["ray"]}, "goal": "Geometry",
+                                          "learner": {**LEARNER, "language": "en"}, "notes": big})
+    assert r.status_code == 200, r.text
+    prompt = sent[0]["contents"][0]["parts"][0]["text"]
+    assert len(prompt) < course_notes.PROMPT_CHARS + 5000 and "[p.60]" in prompt
