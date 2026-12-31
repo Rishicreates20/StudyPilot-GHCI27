@@ -76,7 +76,7 @@ Browser (static/)  ──REST──▶  FastAPI (app/main.py)  ──▶  Gemini
 
 - The buttons and labels are in English; lessons, answers, quizzes and cards are in the student's language.
 - No accounts: progress stays in one browser. Listening needs a connection when the phone has no voice of its own.
-- Notes are used up to about 30,000 characters.
+- Uploads can be up to 200 MB. Scanned pages are read by Gemini in pieces of up to 14 MB, so a long scan takes a few requests. Up to about 600,000 characters of notes are kept, and when they are longer than one request can hold, each plan, lesson or answer uses the pages that best match it.
 - AI lessons can be wrong, so the page asks students to check them against their textbook.
 
 ## Licence
