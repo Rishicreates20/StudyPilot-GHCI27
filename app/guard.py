@@ -11,15 +11,16 @@ PATTERNS = [
     r"you are now\b",
     r"system prompt",
     r"reveal (your|the) (instructions|prompt)",
-    r"act as (an? )?(?!student)",
+    r"^\W*(please |now |you (must|should|will) )*act as\b",  # an order, not "enzymes act as catalysts"
 ]
 _RX = re.compile("|".join(PATTERNS), re.IGNORECASE)
 
 
 def clean_notes(text: str) -> tuple[str, int]:
     """Returns the cleaned notes and how many lines were dropped."""
+    text = re.sub(r"</?\s*(notes|question|lesson)\s*>", "", text, flags=re.I)
     kept, dropped = [], 0
-    for line in text.replace("</notes>", "").replace("<notes>", "").splitlines():
+    for line in text.splitlines():
         if _RX.search(line):
             dropped += 1
             continue

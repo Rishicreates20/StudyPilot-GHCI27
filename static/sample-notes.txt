@@ -1,0 +1,14 @@
+[p.1]
+Basic geometry: points, lines, segments and rays
+A point marks a position. It has no length, width or thickness, and we name it with a capital letter such as A.
+A line is a straight path that goes on forever in both directions. It has no end points, so its length cannot be measured.
+A line segment is the part of a line between two end points. Its length can be measured with a ruler.
+A ray starts at one end point and goes on forever in one direction. A torch beam is a good picture of a ray.
+Exactly one straight line passes through any two different points.
+[p.2]
+Angles
+An angle is formed when two rays start from the same end point. That shared end point is called the vertex.
+Angles are measured in degrees with a protractor. A full turn is 360 degrees.
+An acute angle is less than 90 degrees. A right angle is exactly 90 degrees.
+An obtuse angle is more than 90 degrees and less than 180 degrees. A straight angle is exactly 180 degrees.
+Two angles are complementary when they add up to 90 degrees, and supplementary when they add up to 180 degrees.
