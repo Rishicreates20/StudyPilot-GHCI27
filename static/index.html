@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyPilot · learn in the language you think in</title>
+<link rel="icon" href="/static/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+Oriya:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="32" height="32"><span>StudyPilot</span></a>
+  <span id="mode" class="pill" hidden>Demo mode: sample content, no AI</span>
+</header>
+
+<main>
+  <ol class="steps" aria-label="Progress">
+    <li data-step="goal" class="on">Goal</li><li data-step="plan">Plan</li><li data-step="lesson">Lesson</li><li data-step="quiz">Quiz</li><li data-step="result">Adapt</li>
+  </ol>
+
+  <section id="goal" class="panel sage">
+    <h1>What do you want to learn?</h1>
+    <p class="muted">StudyPilot turns your goal, or your own course notes, into a short plan and lessons in the language you think in.</p>
+    <form id="goal-form">
+      <label>Goal<input id="goal-text" required minlength="3" maxlength="300" value="Basic geometry for my first-year engineering drawing class"></label>
+      <fieldset class="seg" aria-label="Language">
+        <legend>Language</legend>
+        <label><input type="radio" name="lang" value="or" checked><span lang="or">ଓଡ଼ିଆ</span></label>
+        <label><input type="radio" name="lang" value="hi"><span lang="hi">हिन्दी</span></label>
+        <label><input type="radio" name="lang" value="en"><span>English</span></label>
+      </fieldset>
+      <fieldset class="seg" aria-label="Level">
+        <legend>Level</legend>
+        <label><input type="radio" name="level" value="beginner" checked><span>Beginner</span></label>
+        <label><input type="radio" name="level" value="intermediate"><span>Intermediate</span></label>
+        <label><input type="radio" name="level" value="advanced"><span>Advanced</span></label>
+      </fieldset>
+      <label>Your course notes <span class="muted">(optional: paste a chapter or class notes)</span><textarea id="notes" rows="5" maxlength="12000" placeholder="Paste text from your textbook or notes here"></textarea></label>
+      <button class="primary" type="submit">Make my plan</button>
+    </form>
+  </section>
+
+  <section id="plan" class="panel" hidden>
+    <h2 id="plan-title"></h2>
+    <ol id="plan-list" class="path"></ol>
+    <p id="plan-changes" class="callout" hidden></p>
+  </section>
+
+  <section id="lesson" class="panel" hidden>
+    <div class="row between">
+      <h2 id="lesson-title"></h2>
+      <button id="listen" class="ghost" type="button" aria-pressed="false">▶ Listen</button>
+    </div>
+    <fieldset class="seg" id="depth" aria-label="Lesson depth">
+      <label><input type="radio" name="depth" value="simpler"><span>Simpler</span></label>
+      <label><input type="radio" name="depth" value="standard" checked><span>Standard</span></label>
+      <label><input type="radio" name="depth" value="deep"><span>Deep dive</span></label>
+    </fieldset>
+    <p id="listen-note" class="muted small" hidden></p>
+    <div id="lesson-body" class="lesson"></div>
+    <div class="row"><button id="to-quiz" class="primary" type="button">Check what I learned</button></div>
+  </section>
+
+  <section id="quiz" class="panel" hidden>
+    <h2>Quick check</h2>
+    <form id="quiz-form"><div id="quiz-body"></div><button class="primary" type="submit">Submit answers</button></form>
+  </section>
+
+  <section id="result" class="panel" hidden>
+    <div class="score"><span id="score-num"></span><span id="score-band" class="badge"></span></div>
+    <div id="result-body"></div>
+    <div class="row"><button id="back-to-plan" class="primary" type="button">See my updated plan</button></div>
+  </section>
+
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+</main>
+
+<footer class="foot muted small">StudyPilot · GHCI 2027 Hackathon prototype · PS2 Accessible Learning. AI-generated lessons can be wrong: check them against your textbook.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
