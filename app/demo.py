@@ -1,0 +1,46 @@
+"""Sample content for DEMO_MODE. No AI runs: this lets anyone try the flow, and lets the tests run, without a key.
+
+The Odia terms in the glossary come from a real StudyPilot lesson on basic geometry.
+"""
+
+NOTE = "Sample content (demo mode, no AI)."
+
+
+def sample(kind: str, prompt: str) -> dict:
+    if kind == "plan":
+        return {
+            "title": "Basic geometry for first-year engineering",
+            "topics": [
+                {"id": "t1", "title": "Points, lines, segments and rays", "why": "Every drawing and proof starts here.", "concepts": ["point", "line segment", "ray"]},
+                {"id": "t2", "title": "Angles and how to measure them", "why": "Angles describe how lines meet.", "concepts": ["angle", "degree"]},
+                {"id": "t3", "title": "Types of angles", "why": "Naming angles makes problems quicker to read.", "concepts": ["acute angle", "obtuse angle", "right angle"]},
+            ],
+        }
+    if kind == "lesson":
+        return {
+            "title": "Points, lines, segments and rays",
+            "objectives": ["Say what a point is", "Tell a line, a line segment and a ray apart"],
+            "sections": [
+                {"heading": "ବିନ୍ଦୁ (Point)", "body": f"{NOTE} A point marks a position. It has no length, width or thickness."},
+                {"heading": "ରେଖା (Line) and ରେଖାଖଣ୍ଡ (Line Segment)", "body": "A line goes on forever in both directions. A line segment has two end points."},
+                {"heading": "ରଶ୍ମି (Ray)", "body": "A ray has one end point and goes on forever in the other direction."},
+            ],
+            "worked_example": "A torch beam starts at the torch and goes on: it is a ray. The edge of a ruler, from 0 to 15 cm, is a line segment.",
+            "common_mistake": "Calling a ray a line segment: a ray has only one end point.",
+            "glossary": [
+                {"term": "ବିନ୍ଦୁ", "english": "Point", "meaning": "A position with no size."},
+                {"term": "ରେଖା", "english": "Line", "meaning": "Goes on forever both ways."},
+                {"term": "ରେଖାଖଣ୍ଡ", "english": "Line Segment", "meaning": "Part of a line with two end points."},
+                {"term": "ରଶ୍ମି", "english": "Ray", "meaning": "Starts at one point and goes on one way."},
+            ],
+        }
+    if kind == "quiz":
+        return {
+            "questions": [
+                {"id": "q1", "concept": "point", "question": "What does a point have?", "options": ["Length", "Width", "Only a position", "Thickness"], "answer_index": 2, "explanation": "A point marks a position and has no size."},
+                {"id": "q2", "concept": "line segment", "question": "How many end points does a line segment have?", "options": ["None", "One", "Two", "Three"], "answer_index": 2, "explanation": "A line segment is the part of a line between two end points."},
+                {"id": "q3", "concept": "ray", "question": "A torch beam is best described as a…", "options": ["Ray", "Line segment", "Point", "Line"], "answer_index": 0, "explanation": "It starts at the torch and goes on in one direction."},
+                {"id": "q4", "concept": "ray", "question": "How many end points does a ray have?", "options": ["Two", "One", "None", "Four"], "answer_index": 1, "explanation": "A ray has one end point."},
+            ]
+        }
+    raise ValueError(f"No sample for {kind}")
