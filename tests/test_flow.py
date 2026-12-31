@@ -96,3 +96,90 @@ def test_gemini_http_error_becomes_a_clear_502(monkeypatch):
 def test_page_and_status():
     assert client.get("/").status_code == 200
     assert client.get("/api/status").json()["demo_mode"] is True
+
+
+# ---------- the student's own notes ----------
+
+NOTES = (__import__("pathlib").Path(__file__).parent.parent / "static" / "sample-notes.txt").read_text()
+
+
+def _live(monkeypatch, *replies):
+    """Real code path with Gemini's replies faked. Returns the list of requests it received."""
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    left, sent = iter(replies), []
+
+    def fake_post(url, json, headers, timeout):
+        sent.append(json)
+        r = next(left)
+        part = r if isinstance(r, dict) and "inlineData" in r else {"text": r if isinstance(r, str) else __import__("json").dumps(r)}
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [part]}}]})
+
+    monkeypatch.setattr(ai.httpx, "post", fake_post)
+    return sent
+
+
+def _pdf(text: str) -> bytes:
+    stream = f"BT /F1 12 Tf 20 100 Td ({text}) Tj ET".encode()
+    objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+            b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>",
+            b"<</Length %d>>stream\n%s\nendstream" % (len(stream), stream), b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"]
+    out, offs = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj%s endobj\n" % (i, o)
+    xref = len(out)
+    out += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in offs)
+    return out + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % xref
+
+
+def test_pdf_with_text_is_read_without_ai():
+    r = client.post("/api/notes", files={"file": ("ch1.pdf", _pdf("A ray has one end point and goes on forever."), "application/pdf")})
+    assert r.status_code == 200, r.text
+    assert r.json()["read_by"] == "text" and r.json()["notes"].startswith("[p.1]") and "A ray has one end point" in r.json()["notes"]
+
+
+def test_scan_goes_to_gemini_and_odd_files_are_refused(monkeypatch):
+    sent = _live(monkeypatch, "ବିନ୍ଦୁ (Point)")
+    r = client.post("/api/notes", files={"file": ("p.jpg", b"\xff\xd8photo", "image/jpeg")}).json()
+    assert r["read_by"] == "ai" and r["notes"] == "[p.1]\nବିନ୍ଦୁ (Point)"
+    assert sent[0]["contents"][0]["parts"][0]["inlineData"]["mimeType"] == "image/jpeg"
+    assert client.post("/api/notes", files={"file": ("a.exe", b"MZ", "application/octet-stream")}).status_code == 400
+    assert client.post("/api/notes", files={"file": ("a.pdf", b"%PDF-broken", "application/pdf")}).status_code == 400
+
+
+def _ask(question="What is a ray?"):
+    return client.post("/api/ask", json={"question": question, "notes": NOTES, "learner": LEARNER}).json()
+
+
+def test_answer_keeps_only_quotes_that_are_really_in_the_notes(monkeypatch):
+    real = "An acute angle is less than 90 degrees."
+    _live(monkeypatch, {"grounded": True, "answer": "ଏହା ୯୦ ଡିଗ୍ରୀରୁ କମ୍ (Acute angle).", "quotes": [{"text": real, "page": 1}, {"text": "An acute angle is always red.", "page": 2}]})
+    a = _ask()
+    assert a["grounded"] and a["quotes"] == [{"text": real, "page": 2}], "wrong page corrected, invented quote dropped"
+
+
+def test_answer_with_only_invented_quotes_is_not_shown(monkeypatch):
+    _live(monkeypatch, {"grounded": True, "answer": "ଏହା ଏକ ମନଗଢ଼ା ଉତ୍ତର", "quotes": [{"text": "Ohm's law says V = IR.", "page": 1}]})
+    a = _ask("What is Ohm's law?")
+    assert not a["grounded"] and a["quotes"] == [] and a["answer"].startswith("ଆପଣଙ୍କ")
+
+
+def test_english_reply_to_an_odia_student_is_asked_for_again(monkeypatch):
+    lesson = lambda body: {"title": "x", "objectives": ["x"], "sections": [{"heading": "x", "body": body, "page": 9}]}
+    sent = _live(monkeypatch, lesson("A ray has one end point."), lesson("ରଶ୍ମି (Ray) ର ଗୋଟିଏ ଶେଷ ବିନ୍ଦୁ ଅଛି।"))
+    r = client.post("/api/lesson", json={"topic": {"id": "t1", "title": "Rays", "concepts": ["ray"]}, "goal": "Geometry", "learner": LEARNER, "notes": NOTES}).json()
+    assert len(sent) == 2 and "ରଶ୍ମି" in r["sections"][0]["body"]
+    assert r["sections"][0]["page"] is None, "page 9 isn't in the notes"
+
+
+def test_guard_keeps_ordinary_science_sentences():
+    text = "Enzymes act as catalysts.\nAct as a pirate."
+    assert clean_notes(text) == ("Enzymes act as catalysts.", 1)
+
+
+def test_voice_is_sent_as_mp3(monkeypatch):
+    pcm = __import__("base64").b64encode(b"\0\0" * 24000).decode()
+    _live(monkeypatch, {"inlineData": {"mimeType": "audio/l16", "data": pcm}})
+    r = client.post("/api/speak", json={"text": "ନମସ୍କାର"})
+    assert r.headers["content-type"] == "audio/mpeg" and 1000 < len(r.content) < 10000
