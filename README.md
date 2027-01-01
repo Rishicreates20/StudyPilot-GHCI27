@@ -1,10 +1,39 @@
-<p align="center"><img src="static/logo.svg" width="64" height="64" alt="StudyPilot logo"></p>
+<p align="center"><img src="docs/banner.png" alt="StudyPilot: learn in the language you think in. Two phones show an Odia lesson and a study plan that changed after a quiz."></p>
 
-# StudyPilot · GHCI 2027 Hackathon prototype
+<p align="center">
+  <a href="https://github.com/Rishicreates20/StudyPilot-GHCI27/actions/workflows/tests.yml"><img src="https://github.com/Rishicreates20/StudyPilot-GHCI27/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-1d4ed8" alt="Python 3.10 or newer">
+  <img src="https://img.shields.io/badge/FastAPI-plain%20JavaScript-0f9f6e" alt="FastAPI and plain JavaScript">
+  <img src="https://img.shields.io/badge/AI-Google%20Gemini-2563eb" alt="Google Gemini">
+  <img src="https://img.shields.io/badge/Languages-Odia%20%C2%B7%20Hindi%20%C2%B7%20English-92400e" alt="Odia, Hindi and English">
+</p>
 
-**Learn in the language you think in.** This repository is StudyPilot's core learning loop, opened up for the GHCI 2027 Hackathon judges. It is a separate, self-contained build with no connection to the live StudyPilot app, its database or its learners' data. StudyPilot itself is an existing app by the same author, in early access since December 2026; this prototype rebuilds its core idea in a small codebase that is easy to read and run.
+<p align="center">
+  <b>GHCI 2027 Hackathon, Round 2 · Problem Statement 2: Accessible Learning</b><br>
+  Human-Centered AI: Solving for Scale, Solving for All · Individual entry by Rishikesh Sarangi
+</p>
 
-**Problem Statement 2: Accessible Learning** · Theme: Human-Centered AI: Solving for Scale, Solving for All · Individual entry by Rishikesh Sarangi
+<p align="center">
+  <a href="#try-it-in-two-minutes">Try it</a> · <a href="#what-the-prototype-does">What it does</a> · <a href="#how-its-built">How it's built</a> · <a href="#human-centred-and-responsible-ai">Responsible AI</a> · <a href="#limits-of-this-prototype">Limits</a>
+</p>
+
+<table>
+<tr>
+<td width="320"><img src="docs/demo.gif" width="300" alt="Recording: a plan appears, an Odia lesson scrolls past with English terms, a quiz question is missed, and a review topic is added to the plan"></td>
+<td>
+
+### A whole study loop, in Odia
+
+1. Photograph a page of an English textbook.
+2. Get a short plan and a lesson in Odia, with each exam term in English beside it.
+3. Ask a question and see the exact sentence that answers it.
+4. Take a quiz. What you miss comes next in the plan.
+
+Recorded with real Gemini replies. The waiting time is cut.
+
+</td>
+</tr>
+</table>
 
 ## The learner and the barrier
 
@@ -24,41 +53,63 @@ One flow, with generative AI (Google Gemini) at its core:
 
 **On a small data pack:** the plan, opened lessons and review cards are kept on the phone and work offline. Replies are compressed, speech is sent as 32 kbps MP3, and the footer shows the data the page has really used.
 
-## Run it
+<p align="center">
+  <img src="docs/photo.png" width="24%" alt="A photo of a page, read into text">
+  <img src="docs/lesson.png" width="24%" alt="An Odia lesson with English terms in brackets">
+  <img src="docs/ask.png" width="24%" alt="An answer with its quote and page number">
+  <img src="docs/quiz.png" width="24%" alt="Quiz results, with one missed question explained">
+</p>
 
-You need Python 3.10 or newer and your own Gemini API key from Google AI Studio.
+## Try it in two minutes
+
+You need Python 3.10 or newer. **It works without an API key.**
 
 ```bash
-git clone <this repository>
-cd <this repository>
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+git clone https://github.com/Rishicreates20/StudyPilot-GHCI27.git
+cd StudyPilot-GHCI27
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env          # then open .env and set GEMINI_API_KEY
-uvicorn app.main:app --reload
+uvicorn app.main:app
 ```
 
-Open http://localhost:8000. Keep `.env` out of Git; `.gitignore` already does.
+Open http://localhost:8000, choose **Use the sample chapter**, then **Make my plan**.
 
-**No key?** Set `DEMO_MODE=1` in `.env` to click through the flow with sample content and no AI calls (reading scans and the AI voice need a key). The page shows a "Demo: no AI" label so sample content is never mistaken for AI output.
+| | Without a key | With your own Gemini key |
+|---|---|---|
+| Lessons | One Odia and one Hindi lesson that Gemini wrote earlier for the sample chapter | Any goal, any notes, three depths |
+| Quiz, adapted plan, review cards, offline | Yes | Yes |
+| Answers from your notes | Saved answer to "What is an obtuse angle?"; other questions show the closest sentence | Yes |
+| PDFs with selectable text | Read, but the lesson stays the saved one | Yes |
+| Photos and scans | No | Yes |
+| AI voice | First part of the Standard lesson | Yes |
+
+The page shows a **Demo: saved replies** label whenever no key is set, so saved content is never mistaken for live AI.
+
+**To use live AI,** create a key in [Google AI Studio](https://aistudio.google.com/apikey), copy `.env.example` to `.env`, and put the key after `GEMINI_API_KEY=`. Keep `.env` out of Git; `.gitignore` already does.
 
 ## Tests
 
 ```bash
-DEMO_MODE=1 pytest -q
+pytest -q
 ```
 
-The tests cover the full loop, server-side grading, one-time quiz keys, mastery bands, plan adaptation, the Odia prompt rule, reading a PDF, quote checking, the notes guard, script and schema retries, speech and error handling.
+The tests cover the full loop, server-side grading, one-time quiz keys, mastery bands, plan adaptation, the Odia prompt rule, reading a PDF, quote checking, the notes guard, script and schema retries, speech, error handling and the saved demo replies.
 
 ## How it's built
 
-```
-Browser (static/)  ──REST──▶  FastAPI (app/main.py)  ──▶  Gemini generateContent (JSON mode)
-                                  │
-                                  ├─ prompts.py   versioned prompts, language and term rules
-                                  ├─ schemas.py   every AI reply checked against a schema
-                                  ├─ learning.py  grading, mastery bands, plan adaptation (plain code)
-                                  ├─ notes.py     reads uploads, checks quotes and page numbers
-                                  └─ guard.py     prompt-injection guard for course notes
+```mermaid
+flowchart LR
+  B["Browser<br>plain HTML, CSS, JS"] -->|REST| A["FastAPI<br>app/main.py"]
+  A --> G["Notes guard<br>guard.py"]
+  G --> P["Versioned prompts<br>prompts.py"]
+  P --> M(["Google Gemini"])
+  M --> C["Schema and script checks<br>schemas.py"]
+  C -->|"rejected: ask once more"| M
+  C --> Q["Quote and page checks<br>notes.py"]
+  Q --> B
+  A --> L["Grading, mastery bands, new plan<br>learning.py, no AI"]
+  L --> B
 ```
 
 - **Stack:** Python, FastAPI, Pydantic, httpx, plain HTML, CSS and JavaScript, Google Gemini.

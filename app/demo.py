@@ -1,8 +1,18 @@
-"""Sample content for DEMO_MODE. No AI runs: this lets anyone try the flow, and lets the tests run, without a key.
+"""Content for DEMO_MODE. No AI runs: this lets anyone try the flow, and lets the tests run, without a key.
 
-The Odia terms in the glossary come from a real StudyPilot lesson on basic geometry.
+Odia and Hindi use replies that Gemini really wrote for this app from the sample chapter, kept in saved/. Two things in
+them were edited: the plan is cut to its first three topics, and each quiz explanation is a sentence copied from the
+lesson. The Hindi Simpler lesson came from a smaller Gemini model.
+English uses short hand-written samples.
 """
+import json
 import re
+from pathlib import Path
+
+from .prompts import DEPTH_HINT
+
+SAVED = Path(__file__).parent / "saved"
+COMMON = set("what which when where why how who the and are was does did can for from with this that there between difference many much mean explain define tell about give".split())
 
 NOTE = "Sample content (demo mode, no AI)."
 
@@ -10,7 +20,7 @@ NOTE = "Sample content (demo mode, no AI)."
 def _ask(prompt: str) -> dict:
     """No AI: picks the sentence of the notes that shares the most words with the question."""
     question = prompt.split("<question>")[1].split("</question>")[0]
-    words = {w for w in re.findall(r"\w+", question.lower()) if len(w) > 3}
+    words = {w for w in re.findall(r"\w+", question.lower()) if len(w) > 2} - COMMON
     best, page, found = 0, 1, None
     for line in prompt.split("<notes>")[-1].split("</notes>")[0].splitlines():
         if mark := re.match(r"\[p\.(\d+)\]", line):
@@ -25,7 +35,46 @@ def _ask(prompt: str) -> dict:
     return {"grounded": True, "answer": f"{NOTE} {found['text']}", "quotes": [found]}
 
 
-def sample(kind: str, prompt: str) -> dict:
+class NotSaved(ValueError):
+    pass
+
+
+def _saved(language: str) -> dict:
+    return json.loads((SAVED / f"{language}.json").read_text(encoding="utf-8"))
+
+
+def _saved_reply(kind: str, prompt: str, language: str) -> dict:
+    saved = _saved(language)
+    if kind in ("plan", "quiz"):
+        return saved[kind]
+    if kind == "lesson":
+        first, asked = saved["plan"]["topics"][0], prompt.split("(part of the goal", 1)[0]
+        if not any(name in asked for name in [first["title"], *first["concepts"]]):
+            raise NotSaved("This demo has only the first lesson saved. Add a Gemini key to open the other topics.")
+        depth = next((d for d, hint in DEPTH_HINT.items() if hint in prompt), "standard")
+        if depth not in saved["lessons"]:
+            have = " or ".join(d.capitalize() for d in saved["lessons"])
+            raise NotSaved(f"This demo has no saved lesson at this depth. Choose {have}, or add a Gemini key.")
+        return saved["lessons"][depth]
+    question = prompt.split("<question>")[1].split("</question>")[0].lower()
+    answer = next((a for word, a in saved["ask"].items() if word in question), None)
+    if answer and answer["quotes"][0]["text"] in prompt:
+        return answer
+    return _ask(prompt)
+
+
+def voice(text: str) -> bytes:
+    """The saved Gemini voice, for the one part of a saved lesson it was recorded for."""
+    for language in ("or", "hi"):
+        if _saved(language)["lessons"]["standard"]["sections"][0]["body"] in text:
+            return (SAVED / f"{language}.mp3").read_bytes()
+    raise NotSaved("The demo has a saved AI voice only for the first part of the Standard lesson.")
+
+
+def sample(kind: str, prompt: str, system: str = "") -> dict:
+    language = next((code for code, name in (("or", "Odia"), ("hi", "Hindi")) if f"sentence in {name}." in system), None)
+    if language:
+        return _saved_reply(kind, prompt, language)
     if kind == "plan":
         return {
             "title": "Basic geometry for first-year engineering",

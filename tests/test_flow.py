@@ -7,23 +7,24 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app import ai, learning
+from app import ai, demo, learning
 from app.guard import clean_notes
 from app.main import app
 from app.prompts import system
-from app.schemas import Learner, Plan, Quiz
+from app.schemas import Learner, Lesson, Plan, Quiz, check_script
 
 client = TestClient(app)
 LEARNER = {"language": "or", "level": "beginner", "minutes_per_day": 30}
+ENGLISH = LEARNER | {"language": "en"}
 
 
 def test_full_loop_adapts_to_a_missed_question():
-    plan = client.post("/api/plan", json={"goal": "Basic geometry", "learner": LEARNER}).json()
+    plan = client.post("/api/plan", json={"goal": "Basic geometry", "learner": ENGLISH}).json()
     first = plan["topics"][0]
-    lesson = client.post("/api/lesson", json={"topic": first, "goal": "Basic geometry", "learner": LEARNER, "depth": "simpler"}).json()
+    lesson = client.post("/api/lesson", json={"topic": first, "goal": "Basic geometry", "learner": ENGLISH, "depth": "simpler"}).json()
     assert any(g["english"] == "Ray" for g in lesson["glossary"])
 
-    quiz = client.post("/api/quiz", json={"topic": first, "lesson": lesson, "learner": LEARNER}).json()
+    quiz = client.post("/api/quiz", json={"topic": first, "lesson": lesson, "learner": ENGLISH}).json()
     assert all("answer_index" not in q for q in quiz["questions"]), "answer keys must stay on the server"
 
     # q1-q3 right, q4 (concept "ray") wrong
@@ -38,10 +39,10 @@ def test_full_loop_adapts_to_a_missed_question():
 
 
 def test_a_quiz_can_be_graded_only_once():
-    plan = client.post("/api/plan", json={"goal": "Basic geometry", "learner": LEARNER}).json()
+    plan = client.post("/api/plan", json={"goal": "Basic geometry", "learner": ENGLISH}).json()
     t = plan["topics"][0]
-    lesson = client.post("/api/lesson", json={"topic": t, "goal": "Basic geometry", "learner": LEARNER}).json()
-    quiz = client.post("/api/quiz", json={"topic": t, "lesson": lesson, "learner": LEARNER}).json()
+    lesson = client.post("/api/lesson", json={"topic": t, "goal": "Basic geometry", "learner": ENGLISH}).json()
+    quiz = client.post("/api/quiz", json={"topic": t, "lesson": lesson, "learner": ENGLISH}).json()
     assert client.post("/api/grade", json={"quiz_id": quiz["quiz_id"], "answers": {}}).status_code == 200
     assert client.post("/api/grade", json={"quiz_id": quiz["quiz_id"], "answers": {}}).status_code == 404
 
@@ -260,3 +261,36 @@ def test_busy_gemini_is_tried_again_then_reported_plainly(monkeypatch):
     monkeypatch.setattr(ai.httpx, "post", lambda *a, **k: calls.append(1) or httpx.Response(503, text="{overloaded}"))
     r = client.post("/api/plan", json={"goal": "Geometry"})
     assert r.status_code == 502 and "busy" in r.json()["detail"] and len(calls) == 2
+
+
+def test_without_a_key_the_odia_demo_runs_on_saved_gemini_replies():
+    odia = {"language": "or", "level": "beginner", "minutes_per_day": 30}
+    plan = client.post("/api/plan", json={"goal": "Basic geometry", "learner": odia, "notes": NOTES}).json()
+    first = plan["topics"][0]
+    body = {"topic": first, "goal": "Basic geometry", "learner": odia, "notes": NOTES}
+    lesson = client.post("/api/lesson", json=body).json()
+    check_script("or", *(s["body"] for s in lesson["sections"]))
+    assert lesson["sections"][0]["page"] == 1
+    later = client.post("/api/lesson", json=body | {"topic": plan["topics"][1]})
+    assert later.status_code == 502 and "first lesson" in later.json()["detail"]
+
+    answer = client.post("/api/ask", json={"question": "What is an obtuse angle?", "notes": NOTES, "learner": odia}).json()
+    assert answer["grounded"] and answer["quotes"][0]["page"] == 2
+    assert not client.post("/api/ask", json={"question": "What is Ohm's law?", "notes": NOTES, "learner": odia}).json()["grounded"]
+
+    part = f"{lesson['title']}. {lesson['sections'][0]['heading']}. {lesson['sections'][0]['body']}"
+    assert client.post("/api/speak", json={"text": part}).headers["content-type"] == "audio/mpeg"
+
+    quiz = client.post("/api/quiz", json={"topic": first, "lesson": lesson, "learner": odia}).json()
+    graded = client.post("/api/grade", json={"quiz_id": quiz["quiz_id"], "answers": {"q1": 0, "q2": 2, "q3": 3, "q4": 0}}).json()
+    assert graded["score"] == 75 and graded["missed_concepts"] == [first["concepts"][0]]
+
+
+@pytest.mark.parametrize("language", ["or", "hi"])
+def test_saved_replies_fit_the_same_checks_as_live_ones(language):
+    saved = json.loads((demo.SAVED / f"{language}.json").read_text(encoding="utf-8"))
+    Plan.model_validate(saved["plan"])
+    for lesson in map(Lesson.model_validate, saved["lessons"].values()):
+        check_script(language, *(s.body for s in lesson.sections), lesson.common_mistake)
+    quiz = Quiz.model_validate(saved["quiz"])
+    assert {q.concept for q in quiz.questions} <= set(saved["plan"]["topics"][0]["concepts"])
