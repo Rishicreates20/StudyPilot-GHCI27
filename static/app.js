@@ -173,7 +173,8 @@ let playing = null;
 const audioCache = new Map();
 function speechParts() {
   const L = state.lesson;
-  return [L.title, ...L.sections.map((s) => `${s.heading}. ${s.body}`), L.worked_example, L.common_mistake].filter(Boolean);
+  const [first, ...rest] = L.sections.map((s) => `${s.heading}. ${s.body}`);
+  return [`${L.title}. ${first}`, ...rest, L.worked_example, L.common_mistake].filter(Boolean);
 }
 function voiceFor(lang) {
   if (!("speechSynthesis" in window)) return null;
@@ -200,7 +201,8 @@ $("#listen").addEventListener("click", async () => {
   const run = (playing = { stopped: false }), lang = state.learner.language, v = voiceFor(lang);
   $("#listen").textContent = "■ Stop"; $("#listen").setAttribute("aria-pressed", "true");
   try {
-    for (const text of speechParts()) {
+    const parts = speechParts();
+    for (const [i, text] of parts.entries()) {
       if (v) {
         await new Promise((done) => {
           const u = new SpeechSynthesisUtterance(text);
@@ -211,6 +213,7 @@ $("#listen").addEventListener("click", async () => {
         note(`This device has no ${LANG_NAME[lang]} voice, so an AI voice is reading.`);
         const url = await aiVoice(text);
         if (run.stopped) return;
+        if (parts[i + 1]) aiVoice(parts[i + 1]).catch(() => {}); // fetch the next part now, so there's no pause between parts
         await new Promise((done, fail) => {
           run.audio = new Audio(url);
           run.audio.onended = run.audio.onpause = done; run.audio.onerror = () => fail(new Error("The audio couldn't be played."));
