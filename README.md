@@ -67,7 +67,7 @@ Browser (static/)  ──REST──▶  FastAPI (app/main.py)  ──▶  Gemini
 ## Human-centred and responsible AI
 
 - **The student chooses** the language, level and depth.
-- **Checked before shown:** prompts are versioned, Gemini is asked for JSON, every reply is validated against a schema and retried once if it doesn't fit. A reply in the wrong script (English for an Odia student) is retried too. AI text is shown as text, never as HTML.
+- **Checked before shown:** prompts are versioned, Gemini is asked for JSON, every reply is validated against a schema and retried once if it doesn't fit. A reply in the wrong script (English for an Odia student, or a stray Hindi word in an Odia lesson) is retried too. AI text is shown as text, never as HTML.
 - **Exact things run in code, not in the model:** grading, mastery bands and how the plan changes.
 - **Guarded inputs:** pasted notes are wrapped as data, and lines that try to give the model orders are removed.
 - **Private by default:** course notes are sent to Gemini to write lessons and answers. Nothing is stored on the server except an open quiz's answer key, in memory, for up to two hours.

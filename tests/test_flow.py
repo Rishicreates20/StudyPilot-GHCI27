@@ -242,3 +242,21 @@ def test_long_notes_reach_gemini_narrowed(monkeypatch):
     assert r.status_code == 200, r.text
     prompt = sent[0]["contents"][0]["parts"][0]["text"]
     assert len(prompt) < course_notes.PROMPT_CHARS + 5000 and "[p.60]" in prompt
+
+
+def test_hindi_word_in_an_odia_lesson_is_asked_for_again(monkeypatch):
+    lesson = lambda body: {"title": "ରଶ୍ମି (Ray)", "objectives": ["ରଶ୍ମି ବୁଝିବା"], "sections": [{"heading": "ରଶ୍ମି", "body": body}]}
+    good = "ଛାତ୍ରମାନେ ପ୍ରାୟ ରଶ୍ମି (Ray) କୁ ଭୁଲ ବୁଝନ୍ତି।"
+    sent = _live(monkeypatch, lesson("ଛାତ୍ରମାନେ प्राय ରଶ୍ମି (Ray) କୁ ଭୁଲ ବୁଝନ୍ତି।"), lesson(good))
+    r = client.post("/api/lesson", json={"goal": "Geometry", "topic": {"id": "t1", "title": "Rays", "concepts": ["Ray"]}})
+    assert r.json()["sections"][0]["body"] == good and len(sent) == 2
+
+
+def test_busy_gemini_is_tried_again_then_reported_plainly(monkeypatch):
+    monkeypatch.setenv("DEMO_MODE", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(ai.time, "sleep", lambda s: None)
+    calls = []
+    monkeypatch.setattr(ai.httpx, "post", lambda *a, **k: calls.append(1) or httpx.Response(503, text="{overloaded}"))
+    r = client.post("/api/plan", json={"goal": "Geometry"})
+    assert r.status_code == 502 and "busy" in r.json()["detail"] and len(calls) == 2

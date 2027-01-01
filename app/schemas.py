@@ -78,10 +78,12 @@ class Answer(BaseModel):
 
 
 _SCRIPT = {"or": "ORIYA", "hi": "DEVANAGARI"}
+_INDIC = ("DEVANAGARI", "BENGALI", "GURMUKHI", "GUJARATI", "ORIYA", "TAMIL", "TELUGU", "KANNADA", "MALAYALAM")
 
 
 def check_script(language: Language, *texts: str) -> None:
-    """Fails when a reply that should be in Odia or Hindi is mostly in another script, so it is asked for again."""
+    """Fails when a reply that should be in Odia or Hindi is mostly in another script, or has a stray word from another
+    Indian script (such as a Hindi word in an Odia lesson), so it is asked for again."""
     script = _SCRIPT.get(language)
     if not script:
         return
@@ -89,6 +91,10 @@ def check_script(language: Language, *texts: str) -> None:
     own = sum(unicodedata.name(c, "").startswith(script) for c in letters)
     if not letters or own < 0.4 * len(letters):
         raise ValueError(f"write the text in {LANGUAGE_NAMES[language]} script, with English only for terms in brackets")
+    others = tuple(s for s in _INDIC if s != script)
+    stray = [w for t in texts for w in t.split() if any(c.isalpha() and unicodedata.name(c, "").startswith(others) for c in w)]
+    if stray:
+        raise ValueError(f"these words are not in {LANGUAGE_NAMES[language]} script, rewrite them: {', '.join(stray[:5])}")
 
 
 # ---------- requests ----------
