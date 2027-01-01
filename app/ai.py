@@ -6,6 +6,7 @@ import base64
 import io
 import json
 import os
+import time
 import wave
 from collections.abc import Callable
 from typing import TypeVar
@@ -30,14 +31,27 @@ def demo_mode() -> bool:
 
 
 def text_model() -> str:
-    return os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
+    return os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
+
+
+def _thinking(model: str) -> dict:
+    """A little thinking: enough for correct lessons and answers, without a long wait. Gemini 2 models don't take a level."""
+    if model.startswith("gemini-2"):
+        return {}
+    return {"thinkingConfig": {"thinkingLevel": os.getenv("GEMINI_THINKING") or "low"}}
 
 
 def _post(model: str, body: dict, timeout: float) -> dict:
-    try:
-        r = httpx.post(API.format(model=model), json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=timeout)
-    except httpx.HTTPError as e:
-        raise AIError(f"Couldn't reach Gemini: {e.__class__.__name__}") from e
+    for attempt in range(2):
+        try:
+            r = httpx.post(API.format(model=model), json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=timeout)
+        except httpx.HTTPError as e:
+            raise AIError(f"Couldn't reach Gemini: {e.__class__.__name__}") from e
+        if r.status_code not in (500, 503) or attempt:
+            break
+        time.sleep(2)  # a short overload at Gemini's end usually clears
+    if r.status_code in (429, 500, 503):
+        raise AIError("Gemini is busy right now. Wait a minute and try again.")
     if r.status_code != 200:
         raise AIError(f"Gemini answered {r.status_code}: {r.text[:300]}")
     return r.json()
@@ -65,15 +79,19 @@ def generate(kind: str, system: str, prompt: str, schema: type[T], timeout: floa
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4},
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4, **_thinking(text_model())},
     }
-    last_error = ""
+    last_error = last_text = ""
     for _ in range(2):
         if last_error:
+            if last_text:
+                body["contents"].append({"role": "model", "parts": [{"text": last_text}]})
             body["contents"].append({"role": "user", "parts": [{"text": f"Your last reply didn't match the schema: {last_error[:500]}. Reply again with valid JSON only."}]})
         reply = _post(text_model(), body, timeout)
         try:
-            data = schema.model_validate(json.loads(_strip_fences(_text(reply))))
+            last_text = ""
+            last_text = _text(reply)
+            data = schema.model_validate(json.loads(_strip_fences(last_text)))
             if check:
                 check(data)
             return data

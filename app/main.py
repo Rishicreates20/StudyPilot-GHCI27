@@ -94,7 +94,7 @@ def upload_notes(file: UploadFile):
 def make_plan(req: PlanRequest):
     notes = course_notes.focus(clean_notes(req.notes)[0], req.goal)
     return _run(lambda: ai.generate("plan", prompts.system(req.learner), prompts.plan(req.goal, req.learner, notes), Plan,
-                                    check=lambda p: check_script(req.learner.language, *(t.why for t in p.topics))))
+                                    check=lambda p: check_script(req.learner.language, *(t.title + " " + t.why for t in p.topics))))
 
 
 @app.post("/api/lesson", response_model=Lesson)
@@ -103,7 +103,8 @@ def make_lesson(req: LessonRequest):
     prompt = prompts.lesson(req.topic.title, req.topic.concepts, req.goal, req.depth, notes)
     lesson = _run(lambda: ai.generate(
         "lesson", prompts.system(req.learner), prompt, Lesson,
-        check=lambda l: check_script(req.learner.language, *(s.body for s in l.sections)),
+        check=lambda l: check_script(req.learner.language, *(s.heading + " " + s.body for s in l.sections), l.worked_example,
+                                     l.common_mistake, *l.objectives, *(g.term + " " + g.meaning for g in l.glossary)),
     ))
     known = course_notes.pages(notes) if notes else {}
     for s in lesson.sections:
@@ -147,7 +148,7 @@ def speak(req: SpeakRequest):
 def make_quiz(req: QuizRequest):
     prompt = prompts.quiz(req.topic.title, req.topic.concepts, learning.lesson_text(req.lesson))
     quiz = _run(lambda: ai.generate("quiz", prompts.system(req.learner), prompt, Quiz,
-                                    check=lambda q: check_script(req.learner.language, *(x.question + x.explanation for x in q.questions))))
+                                    check=lambda q: check_script(req.learner.language, *(" ".join([x.question, *x.options, x.explanation]) for x in q.questions))))
     now = time.time()
     for k in [k for k, (t, _) in _QUIZZES.items() if now - t > _QUIZ_TTL]:
         _QUIZZES.pop(k, None)
