@@ -1,6 +1,6 @@
 """Gemini client. Calls the REST API directly, asks for JSON, and checks every reply against a schema.
 
-With DEMO_MODE=1 (or no key) it returns sample content instead, so the flow can be tried and tested without a key.
+With DEMO_MODE=1 (or no key) it returns saved sample content instead, so the flow can be tried and tested without a key.
 """
 import base64
 import io
@@ -74,7 +74,10 @@ def generate(kind: str, system: str, prompt: str, schema: type[T], timeout: floa
     """Ask Gemini for JSON matching `schema`. `check` may raise ValueError for anything a schema can't express.
     Retries once with the validation error if the first reply doesn't fit."""
     if demo_mode():
-        return schema.model_validate(demo.sample(kind, prompt))
+        try:
+            return schema.model_validate(demo.sample(kind, prompt, system))
+        except demo.NotSaved as e:
+            raise AIError(str(e)) from e
 
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
@@ -121,7 +124,10 @@ def read_scan(data: bytes, mime_type: str, instruction: str) -> str:
 def speak(text: str) -> bytes:
     """The text read aloud, as a small MP3. Gemini works out the language from the text."""
     if demo_mode():
-        raise AIError("The AI voice doesn't run in demo mode.")
+        try:
+            return demo.voice(text)
+        except demo.NotSaved as e:
+            raise AIError(str(e)) from e
     reply = _post(os.getenv("GEMINI_TTS_MODEL") or "gemini-3.8-flash-lite-tts", {
         "contents": [{"role": "user", "parts": [{"text": text}]}],
         "generationConfig": {"responseModalities": ["AUDIO"],

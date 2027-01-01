@@ -30,7 +30,7 @@ async function busy(btn, label, fn) {
   try { await fn(); status(""); } catch (e) { status(e.message, true); } finally { btn.disabled = false; btn.textContent = old; }
 }
 
-fetch("/api/status").then((r) => r.json()).then((s) => { $("#mode").hidden = !s.demo_mode; }).catch(() => {});
+fetch("/api/status").then((r) => r.json()).then((s) => { $("#mode").hidden = $("#demo-note").hidden = !s.demo_mode; }).catch(() => {});
 
 // ---------- saved on this device ----------
 const store = {
@@ -127,7 +127,7 @@ async function loadLesson(depth) {
     lessons[key] = await api("/api/lesson", { topic: state.topic, goal: state.goal, learner: state.learner, depth, notes: state.notes });
     store.set("lessons", lessons);
   }
-  state.lesson = lessons[key];
+  state.lesson = lessons[key]; state.depth = depth;
   document.querySelector(`input[name=depth][value=${depth}]`).checked = true;
   $("#ask").hidden = !state.notes.trim(); $("#ask-none").hidden = !$("#ask").hidden;
   $("#ask-answer").replaceChildren(); $("#ask-text").value = "";
@@ -136,7 +136,10 @@ async function loadLesson(depth) {
 }
 for (const r of document.querySelectorAll("input[name=depth]")) r.addEventListener("change", (e) => {
   const fs = $("#depth"); fs.disabled = true; status("Rewriting the lesson…");
-  loadLesson(e.target.value).then(() => status("")).catch((err) => status(err.message, true)).finally(() => (fs.disabled = false));
+  loadLesson(e.target.value).then(() => status("")).catch((err) => {
+    status(err.message, true);
+    document.querySelector(`input[name=depth][value=${state.depth}]`).checked = true; // the old lesson is still on screen
+  }).finally(() => (fs.disabled = false));
 });
 
 function renderLesson() {
@@ -223,7 +226,7 @@ $("#listen").addEventListener("click", async () => {
       if (run.stopped) return;
     }
     stopSpeech();
-  } catch (e) { if (!run.stopped) { stopSpeech(); note(`This device has no ${LANG_NAME[lang]} voice. ${e.message}`); } }
+  } catch (e) { if (!run.stopped) { stopSpeech(); note(e.message); } }
 });
 if ("speechSynthesis" in window) speechSynthesis.getVoices();
 

@@ -13,7 +13,7 @@
 <header class="bar">
   <a class="brand" href="/"><img src="/static/logo.svg" alt="" width="32" height="32"><span>StudyPilot</span></a>
   <button id="open-cards" class="ghost" type="button" hidden></button>
-  <span id="mode" class="pill" hidden>Demo: no AI</span>
+  <span id="mode" class="pill" hidden>Demo: saved replies</span>
 </header>
 
 <main>
@@ -24,6 +24,7 @@
   <section id="goal" class="panel sage">
     <h1>What do you want to learn?</h1>
     <p class="muted">StudyPilot turns your goal, or your own course notes, into a short plan and lessons in the language you think in.</p>
+    <p id="demo-note" class="callout" hidden>No Gemini key is set, so Odia and Hindi show a lesson that Gemini wrote earlier for the sample chapter. Choose <strong>Use the sample chapter</strong>, then <strong>Make my plan</strong>. For your own goal and notes, add a key as the README explains.</p>
     <div id="resume" class="callout" hidden><strong id="resume-title"></strong><p class="small">Saved on this device. Lessons you've opened work offline.</p><button id="resume-btn" class="primary" type="button">Continue this plan</button></div>
     <form id="goal-form">
       <label>Goal<input id="goal-text" required minlength="3" maxlength="300" value="Basic geometry for my first-year engineering drawing class"></label>
